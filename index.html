@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>حضور الطلبة ونقطة التطبيق</title>
+<meta name="claude:search" content="تطبيق لتسجيل حضور الطلبة على 12 حصة وحساب نقطة الأعمال التطبيقية من 20: الحضور 3، المشاركة 4، البحث الكتابي 3، العرض 4، الامتحان الجزئي 6. جدول حضور قابل للنقر وجدول نتائج، يدعم عدة مقاييس مع تصدير إلى Excel. واجهة عربية من اليمين إلى اليسار مهيأة للهاتف. يسمى أيضاً دفتر الحضور أو حاسبة نقطة التطبيق.">
+<meta name="theme-color" content="#1b3f94">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="حضور الطلبة">
+<link rel="manifest" href="manifest.json"> <!-- PWA_ONLY -->
+<link rel="apple-touch-icon" href="icons/icon-192.png"> <!-- PWA_ONLY -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap">
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--ink:#1c2430;--mut:#6b7686;--line:#e2e6ec;--pri:#2457c5;--ok:#1f9d61;--bad:#d64545;--warn:#d9902b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:Cairo,system-ui,"Segoe UI",Tahoma,Arial,sans-serif;background:linear-gradient(#eef2fb,#f5f6f8 260px) no-repeat,#f5f6f8;color:var(--ink);line-height:1.5}
+header{background:linear-gradient(135deg,#1b3f94,#2f6fe0);color:#fff;padding:28px 20px 56px;border-radius:0 0 28px 28px}
+header h1{margin:0 auto;max-width:1068px;font-size:26px;font-weight:800}
+header p{margin:6px auto 0;max-width:1068px;font-size:14px;opacity:.9}
+main{max-width:1100px;margin:-36px auto 0;padding:16px}
+.card,.stat{box-shadow:0 2px 10px rgba(30,60,120,.07)}
+.stat b{color:var(--pri)}
+.tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap;background:#fff;padding:5px;border-radius:12px;width:fit-content;box-shadow:0 2px 10px rgba(30,60,120,.07)}
+.tabs button{border:0;background:none;padding:9px 18px;border-radius:8px;font:inherit;cursor:pointer;color:var(--mut)}
+.tabs button.on{background:var(--pri);color:#fff}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input,textarea{font:inherit;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fff;color:var(--ink)}
+input:focus,textarea:focus{outline:2px solid #9db8ee;border-color:var(--pri)}
+.btn{border:1px solid var(--line);background:#fff;padding:8px 14px;border-radius:8px;cursor:pointer;font:inherit;color:var(--ink)}
+.btn.pri{background:var(--pri);color:#fff;border-color:var(--pri)}
+.btn.sm{padding:3px 9px;font-size:12px}
+.btn.del{color:var(--bad)}
+.grow{flex:1;min-width:160px}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+tbody tr:hover td{background:#f7f9fd}
+th{color:var(--mut);font-weight:600;font-size:12px;background:#fafbfc}
+td.nm,th.nm{text-align:right;position:sticky;right:0;background:#fff;min-width:130px;font-weight:600;z-index:1}
+th.nm{background:#fafbfc}
+.cell{width:30px;height:30px;border-radius:7px;border:1px solid var(--line);background:#fff;cursor:pointer;font-size:14px;padding:0;color:var(--ink)}
+.cell.p{background:#e3f5ec;border-color:#9fd8bb;color:var(--ok)}
+.cell.a{background:#fbe6e6;border-color:#eba9a9;color:var(--bad)}
+th button{border:0;background:none;cursor:pointer;color:var(--pri);font:inherit;font-size:12px;padding:2px}
+.num{width:68px;text-align:center}
+.score{font-weight:700}
+.tot{font-size:16px;font-weight:800}
+.badge{padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600}
+.b-ok{background:#e3f5ec;color:var(--ok)}.b-bad{background:#fbe6e6;color:var(--bad)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.stat b{display:block;font-size:22px}.stat span{font-size:12px;color:var(--mut)}
+.empty{text-align:center;color:var(--mut);padding:30px}
+.hint{font-size:12px;color:var(--mut)}
+textarea{width:100%;min-height:110px;direction:ltr;font-family:monospace;font-size:12px}
+.msg{font-size:12px;color:var(--ok);min-height:18px}
+/* الهاتف */
+@media(max-width:640px){
+  header{padding:calc(14px + env(safe-area-inset-top)) 16px 46px;border-radius:0 0 22px 22px}
+  header h1{font-size:19px}
+  header p{font-size:11.5px}
+  main{padding:12px 10px calc(84px + env(safe-area-inset-bottom));margin-top:-32px}
+  .tabs{position:fixed;bottom:0;left:0;right:0;z-index:20;width:auto;margin:0;border-radius:18px 18px 0 0;padding:6px 8px calc(6px + env(safe-area-inset-bottom));gap:4px;box-shadow:0 -3px 14px rgba(20,40,90,.14)}
+  .tabs button{flex:1;padding:11px 2px;font-size:14px}
+  input,textarea{font-size:16px}
+  .btn{min-height:42px}
+  .btn.sm{min-height:34px;padding:3px 10px}
+  .cell{width:38px;height:38px;font-size:16px}
+  .num{width:74px;min-height:42px}
+  .grow{min-width:0;flex-basis:100%}
+  #search{width:100%!important}
+  .stat b{font-size:19px}
+  td.nm,th.nm{min-width:105px}
+}
+</style>
+</head>
+<body>
+<header><h1>حضور الطلبة وحساب نقطة التطبيق</h1><p>النقطة من 20 — الحضور 3 • المشاركة 4 • البحث 3 • العرض 4 • الجزئي 6</p></header>
+<main>
+  <div class="card" id="subjBar"></div>
+  <div class="stats" id="stats"></div>
+
+  <div class="card">
+    <div class="row">
+      <input id="newName" class="grow" placeholder="اسم الطالب (يمكن لصق عدة أسماء، كل اسم في سطر)" >
+      <button class="btn pri" id="addBtn">إضافة</button>
+      <input id="search" placeholder="بحث..." style="width:150px">
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button data-t="att" class="on">الحضور</button>
+    <button data-t="grades">التقييم</button>
+    <button data-t="res">النتائج</button>
+    <button data-t="data">البيانات</button>
+  </div>
+
+  <section id="v-att"></section>
+  <section id="v-grades" hidden></section>
+  <section id="v-res" hidden></section>
+  <section id="v-data" hidden></section>
+</main>
+
+<script src="xlsx.full.min.js"></script>
+<script>
+const N=12, MAX={att:3,part:4,paper:3,pres:4,exam:6}, PER=MAX.att/N, KEY='attendance-app-v1';
+let tab='att', q='', editId=null, ALL=null;
+const mkAll=()=>({subjects:[{id:1,name:'المقياس 1',students:[]}],cur:1});
+function norm(d){
+  if(d&&Array.isArray(d.subjects)&&d.subjects.length){d.subjects.forEach(x=>{x.students=x.students||[]});if(!d.subjects.some(x=>x.id==d.cur))d.cur=d.subjects[0].id;return d}
+  if(d&&Array.isArray(d.students))return {subjects:[{id:1,name:'المقياس 1',students:d.students}],cur:1,seen:1};
+  return null;
+}
+try{const r=localStorage.getItem(KEY); if(r) ALL=norm(JSON.parse(r));}catch(e){}
+if(!ALL)ALL=mkAll();
+const cur=()=>ALL.subjects.find(x=>x.id==ALL.cur);
+let S=cur();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ALL))}catch(e){}};
+const $=s=>document.querySelector(s);
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const r2=x=>Math.round(x*100)/100;
+const fmt=x=>r2(x).toLocaleString('en',{maximumFractionDigits:2});
+
+const mk=n=>({id:Date.now()+Math.random(),name:n,att:Array(N).fill(null),part:'',paper:'',pres:'',exam:''});
+if(!S.students.length&&!ALL.seen){ALL.seen=1;['أحمد بن علي','سارة مراد','يوسف حداد','ليلى بوعلام'].forEach((n,k)=>{const s=mk(n);s.att=s.att.map((_,i)=>i<8?((i+k)%7===0?0:1):null);s.part=[3,4,2,3.5][k];s.paper=[2.5,3,2,1.5][k];s.pres=[3,4,3,2][k];s.exam=[4,5.5,3,2.5][k];S.students.push(s)})}
+const present=s=>s.att.filter(v=>v===1).length;
+const recorded=s=>s.att.filter(v=>v!==null).length;
+const attScore=s=>present(s)*PER;
+const val=(s,k)=>s[k]===''||s[k]==null?0:Math.min(MAX[k],Math.max(0,+s[k]||0));
+const total=s=>attScore(s)+val(s,'part')+val(s,'paper')+val(s,'pres')+val(s,'exam');
+const status=t=>t>=10?['ناجح','b-ok']:['دون المعدل','b-bad'];
+const list=()=>S.students.filter(s=>s.name.includes(q));
+
+function stats(){
+  const L=S.students, n=L.length;
+  const avg=n?L.reduce((a,s)=>a+total(s),0)/n:0;
+  const pass=L.filter(s=>total(s)>=10).length;
+  const sess=Math.max(0,...L.map(recorded),0);
+  const rate=n&&sess?L.reduce((a,s)=>a+present(s),0)/(n*sess)*100:0;
+  $('#stats').innerHTML=[['عدد الطلبة',n],['متوسط النقطة /20',fmt(avg)],['عدد الناجحين (≥10)',pass],['نسبة الحضور',fmt(rate)+'%']]
+   .map(x=>`<div class="stat"><b>${x[1]}</b><span>${x[0]}</span></div>`).join('');
+}
+
+function vAtt(){
+  const L=list();
+  if(!L.length) return $('#v-att').innerHTML='<div class="card empty">أضف طلبة للبدء بتسجيل الحضور.</div>';
+  let h=`<div class="card"><p class="hint">انقر على الخانة: ✓ حاضر ← ✕ غائب ← فارغ. كل حصة حضور تساوي 3 ÷ 12 = <b>0.25</b> نقطة. الزر "كل" تحت رقم الحصة يعلّم الجميع حاضرين.</p><div class="scroll"><table><thead><tr><th class="nm">الطالب</th>`;
+  for(let i=0;i<N;i++) h+=`<th>${i+1}<br><button data-all="${i}">كل</button></th>`;
+  h+=`<th>الحضور</th><th>النقطة /3</th><th></th></tr></thead><tbody>`;
+  for(const s of L){
+    h+=`<tr><td class="nm">${editId==s.id?`<input class="nameEdit" data-eid="${s.id}" value="${esc(s.name)}" style="width:150px">`:esc(s.name)}</td>`;
+    s.att.forEach((v,i)=>h+=`<td><button class="cell ${v===1?'p':v===0?'a':''}" data-id="${s.id}" data-i="${i}">${v===1?'✓':v===0?'✕':''}</button></td>`);
+    h+=`<td>${present(s)}/${N}</td><td class="score">${fmt(attScore(s))}</td><td><button class="btn sm" data-edit="${s.id}">تعديل</button> <button class="btn sm del" data-del="${s.id}">حذف</button></td></tr>`;
+  }
+  $('#v-att').innerHTML=h+'</tbody></table></div></div>';
+}
+
+function vGrades(){
+  const L=list();
+  if(!L.length) return $('#v-grades').innerHTML='<div class="card empty">لا يوجد طلبة.</div>';
+  let h=`<div class="card"><p class="hint">أدخل النقط ضمن الحد الأقصى لكل معيار.</p><div class="scroll"><table><thead><tr><th class="nm">الطالب</th><th>الحضور /3</th><th>المشاركة /4</th><th>البحث /3</th><th>العرض /4</th><th>الجزئي /6</th><th>المجموع /20</th></tr></thead><tbody>`;
+  for(const s of L){
+    h+=`<tr data-r="${s.id}"><td class="nm">${esc(s.name)}</td><td>${fmt(attScore(s))}</td>`;
+    for(const k of ['part','paper','pres','exam']) h+=`<td><input class="num" type="number" inputmode="decimal" min="0" max="${MAX[k]}" step="0.25" data-k="${k}" data-id="${s.id}" value="${s[k]}"></td>`;
+    h+=`<td class="tot" data-tot="${s.id}">${fmt(total(s))}</td></tr>`;
+  }
+  $('#v-grades').innerHTML=h+'</tbody></table></div></div>';
+}
+
+function vRes(){
+  const L=[...list()].sort((a,b)=>total(b)-total(a));
+  if(!L.length) return $('#v-res').innerHTML='<div class="card empty">لا توجد نتائج.</div>';
+  let h=`<div class="card"><div class="row" style="margin-bottom:10px"><button class="btn pri" id="xlsxOne">تصدير Excel (المقياس الحالي)</button><button class="btn pri" id="xlsxAll">تصدير Excel (كل المقاييس)</button><button class="btn" id="copyCsv">نسخ النتائج (CSV)</button><span class="msg" id="msg1"></span></div><div class="scroll"><table><thead><tr><th>#</th><th class="nm">الطالب</th><th>الحضور /3</th><th>المشاركة /4</th><th>البحث /3</th><th>العرض /4</th><th>الجزئي /6</th><th>نقطة التطبيق /20</th><th>الحالة</th></tr></thead><tbody>`;
+  L.forEach((s,i)=>{const t=total(s),st=status(t);
+    h+=`<tr><td>${i+1}</td><td class="nm">${esc(s.name)}</td><td>${fmt(attScore(s))}</td><td>${fmt(val(s,'part'))}</td><td>${fmt(val(s,'paper'))}</td><td>${fmt(val(s,'pres'))}</td><td>${fmt(val(s,'exam'))}</td><td class="tot">${fmt(t)}</td><td><span class="badge ${st[1]}">${st[0]}</span></td></tr>`;});
+  $('#v-res').innerHTML=h+'</tbody></table></div></div>';
+}
+
+function vData(){
+  $('#v-data').innerHTML=`<div class="card"><p class="hint">البيانات محفوظة في متصفحك فقط. انسخ النسخة الاحتياطية للاحتفاظ بها، أو الصقها هنا لاستعادتها.</p>
+  <textarea id="json">${esc(JSON.stringify(ALL))}</textarea>
+  <div class="row" style="margin-top:8px"><button class="btn" id="copyJson">نسخ</button><button class="btn pri" id="loadJson">استيراد من النص</button><button class="btn del" id="reset">مسح كل البيانات</button><span class="msg" id="msg2"></span></div></div>`;
+}
+
+function renderSubj(){
+  const old=($('#subjName')||{}).value||'';
+  $('#subjBar').innerHTML=`<div class="row" style="margin-bottom:8px"><b>المقاييس:</b>${ALL.subjects.map(x=>`<button class="btn sm${x.id==ALL.cur?' pri':''}" data-subj="${x.id}">${esc(x.name)} (${x.students.length})</button>`).join('')}</div><div class="row"><input id="subjName" class="grow" placeholder="اسم المقياس"><button class="btn pri sm" id="subjAdd">إضافة مقياس</button><button class="btn sm" id="subjRen">إعادة تسمية الحالي</button><button class="btn sm del" id="subjDel">حذف الحالي</button></div>`;
+  $('#subjName').value=old;
+}
+function render(){renderSubj();stats();({att:vAtt,grades:vGrades,res:vRes,data:vData})[tab]();
+  for(const t of ['att','grades','res','data']) $('#v-'+t).hidden=t!==tab;
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));}
+
+function copy(text,el){
+  const done=ok=>{const m=$(el);if(m)m.textContent=ok?'تم النسخ ✓':'تعذّر النسخ، حدّد النص يدوياً'};
+  try{navigator.clipboard.writeText(text).then(()=>done(1),()=>done(0))}catch(e){done(0)}
+}
+
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button'); if(!t) return;
+  if(t.dataset.t){tab=t.dataset.t;window.scrollTo(0,0);return render()}
+  if(t.dataset.subj){ALL.cur=ALL.subjects.find(x=>x.id==t.dataset.subj).id;S=cur();save();editId=null;return render()}
+  if(t.id==='subjAdd'){const v=$('#subjName').value.trim()||('المقياس '+(ALL.subjects.length+1));const o={id:Date.now(),name:v,students:[]};ALL.subjects.push(o);ALL.cur=o.id;S=o;$('#subjName').value='';save();return render()}
+  if(t.id==='subjRen'){const v=$('#subjName').value.trim();if(v){S.name=v;$('#subjName').value='';save();render()}return}
+  if(t.id==='subjDel'){if(ALL.subjects.length<2){t.textContent='لا يمكن حذف الأخير';return}if(t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent='تأكيد الحذف؟';return}ALL.subjects=ALL.subjects.filter(x=>x!==S);ALL.cur=ALL.subjects[0].id;S=cur();save();return render()}
+  if(t.id==='xlsxOne'||t.id==='xlsxAll')return exportXlsx(t.id==='xlsxAll');
+  if(t.classList.contains('cell')){
+    const s=S.students.find(x=>x.id==t.dataset.id),i=+t.dataset.i,v=s.att[i];
+    s.att[i]=v===null?1:v===1?0:null; save();
+    const sc=window.scrollX,sl=document.querySelector('#v-att .scroll').scrollLeft; render();
+    document.querySelector('#v-att .scroll').scrollLeft=sl; return;
+  }
+  if(t.dataset.edit){editId=t.dataset.edit;render();const el=document.querySelector('.nameEdit');if(el){el.focus();el.select()}return}
+  if(t.dataset.all!==undefined){const i=+t.dataset.all;list().forEach(s=>s.att[i]=1);save();return render()}
+  if(t.dataset.del){const s=S.students.find(x=>x.id==t.dataset.del);if(s&&t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent='تأكيد؟';return}
+    S.students=S.students.filter(x=>x.id!=t.dataset.del);save();return render()}
+  if(t.id==='addBtn')return add();
+  if(t.id==='copyCsv'){
+    const rows=[['الطالب','الحضور','المشاركة','البحث','العرض','الجزئي','المجموع']];
+    [...list()].sort((a,b)=>total(b)-total(a)).forEach(s=>rows.push([s.name,r2(attScore(s)),val(s,'part'),val(s,'paper'),val(s,'pres'),val(s,'exam'),r2(total(s))]));
+    return copy(rows.map(r=>r.join('\t')).join('\n'),'#msg1');
+  }
+  if(t.id==='copyJson')return copy($('#json').value,'#msg2');
+  if(t.id==='loadJson'){try{const d=norm(JSON.parse($('#json').value));if(!d)throw 0;ALL=d;S=cur();save();render();$('#msg2').textContent='تم الاستيراد ✓'}catch(x){$('#msg2').textContent='نص غير صالح'}return}
+  if(t.id==='reset'){if(t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent='اضغط مجدداً للتأكيد';return}ALL=mkAll();ALL.seen=1;S=cur();save();render()}
+});
+document.addEventListener('input',e=>{
+  const i=e.target;
+  if(i.dataset.k){const s=S.students.find(x=>x.id==i.dataset.id),k=i.dataset.k;
+    let v=i.value; if(v!==''){v=Math.min(MAX[k],Math.max(0,+v)); if(+i.value!==v)i.value=v;}
+    s[k]=v;save();document.querySelector(`[data-tot="${s.id}"]`).textContent=fmt(total(s));stats();}
+  if(i.id==='search'){q=i.value.trim();render()}
+});
+const clean=t=>[...t].map(c=>('[]:*?/"<>|'.includes(c)||c.charCodeAt(0)===92)?' ':c).join('');
+async function exportXlsx(all){
+  const m=$('#msg1'), say=t=>{if(m)m.textContent=t};
+  if(typeof XLSX==='undefined'){say('تعذّر تحميل مكتبة Excel');return}
+  const subs=all?ALL.subjects:[S], wb=XLSX.utils.book_new(), used=new Set();
+  subs.forEach((sb,k)=>{
+    const rows=[['#','الطالب','الحصص الحاضرة','الحضور /3','المشاركة /4','البحث /3','العرض /4','الجزئي /6','نقطة التطبيق /20','الحالة']];
+    [...sb.students].sort((a,b)=>total(b)-total(a)).forEach((s,i)=>rows.push([i+1,s.name,present(s),r2(attScore(s)),val(s,'part'),val(s,'paper'),val(s,'pres'),val(s,'exam'),r2(total(s)),status(total(s))[0]]));
+    const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=[{wch:5},{wch:28},{wch:14},{wch:11},{wch:12},{wch:10},{wch:10},{wch:10},{wch:18},{wch:12}];
+    let nm=clean(sb.name).slice(0,26).trim()||('Sheet'+(k+1)),b=nm,c=2;
+    while(used.has(nm.toLowerCase()))nm=b+' '+(c++);
+    used.add(nm.toLowerCase());XLSX.utils.book_append_sheet(wb,ws,nm);
+  });
+  wb.Workbook={Views:[{RTL:true}]};
+  const buf=XLSX.write(wb,{bookType:'xlsx',type:'array'});
+  const filename=(all?'نتائج-كل-المقاييس':'نتائج-'+clean(S.name))+'.xlsx';
+  const blob=new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  try{
+    const dl=window.claude?await claude.use('downloads'):null;
+    if(dl){await dl.save({filename,data:blob})}
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+    say('تم التصدير ✓');
+  }catch(e){say(e&&e.code==='declined'?'تم إلغاء الحفظ':'تعذّر الحفظ')}
+}
+function saveName(el,ok){
+  if(editId===null)return; const s=S.students.find(x=>x.id==el.dataset.eid), v=el.value.trim();
+  if(ok&&s&&v){s.name=v;save()}
+  editId=null;render();
+}
+document.addEventListener('keydown',e=>{if(e.target.classList.contains('nameEdit')){if(e.key==='Enter')saveName(e.target,true);if(e.key==='Escape')saveName(e.target,false)}});
+document.addEventListener('focusout',e=>{if(e.target.classList&&e.target.classList.contains('nameEdit'))saveName(e.target,true)});
+function add(){
+  const names=$('#newName').value.split(/\n|،|;/).map(x=>x.trim()).filter(Boolean);
+  if(!names.length)return; names.forEach(n=>S.students.push(mk(n)));
+  $('#newName').value='';save();render();
+}
+$('#newName').addEventListener('keydown',e=>{if(e.key==='Enter')add()});
+$('#newName').addEventListener('paste',()=>setTimeout(()=>{if(/\n/.test($('#newName').value))add()},0));
+render();
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{}); // PWA_ONLY
+</script>
+</body>
+</html>
