@@ -89,6 +89,14 @@ textarea{width:100%;min-height:110px;direction:ltr;font-family:monospace;font-si
       <button class="btn pri" id="addBtn">إضافة</button>
       <input id="search" placeholder="بحث..." style="width:150px">
     </div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn" id="impBtn">استيراد الطلبة من Excel</button>
+      <button class="btn" id="expStu">تصدير الطلبة إلى Excel</button>
+      <button class="btn" id="tplBtn">نموذج فارغ</button>
+      <input type="file" id="impFile" accept=".xlsx,.xls,.csv" hidden>
+      <span class="msg" id="msg0"></span>
+    </div>
+    <p class="hint" style="margin:6px 0 0">العمود الأول أو «الطالب/الاسم» للأسماء. الأعمدة الاختيارية: المشاركة، البحث، العرض، الجزئي، وح1…ح12 للحضور (1 حاضر، 0 غائب). الأسماء الموجودة تُحدَّث ولا تتكرر.</p>
   </div>
 
   <div class="tabs">
@@ -207,6 +215,9 @@ document.addEventListener('click',e=>{
   if(t.id==='subjRen'){const v=$('#subjName').value.trim();if(v){S.name=v;$('#subjName').value='';save();render()}return}
   if(t.id==='subjDel'){if(ALL.subjects.length<2){t.textContent='لا يمكن حذف الأخير';return}if(t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent='تأكيد الحذف؟';return}ALL.subjects=ALL.subjects.filter(x=>x!==S);ALL.cur=ALL.subjects[0].id;S=cur();save();return render()}
   if(t.id==='xlsxOne'||t.id==='xlsxAll')return exportXlsx(t.id==='xlsxAll');
+  if(t.id==='impBtn')return $('#impFile').click();
+  if(t.id==='expStu')return exportStudents(false);
+  if(t.id==='tplBtn')return exportStudents(true);
   if(t.classList.contains('cell')){
     const s=S.students.find(x=>x.id==t.dataset.id),i=+t.dataset.i,v=s.att[i];
     s.att[i]=v===null?1:v===1?0:null; save();
@@ -258,6 +269,55 @@ async function exportXlsx(all){
     say('تم التصدير ✓');
   }catch(e){say(e&&e.code==='declined'?'تم إلغاء الحفظ':'تعذّر الحفظ')}
 }
+const GKEYS=[['part','المشاركة'],['paper','البحث'],['pres','العرض'],['exam','الجزئي']];
+async function saveWb(wb,filename,say){
+  wb.Workbook={Views:[{RTL:true}]};
+  const buf=XLSX.write(wb,{bookType:'xlsx',type:'array'});
+  const blob=new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  try{
+    const dl=window.claude?await claude.use('downloads'):null;
+    if(dl){await dl.save({filename,data:blob})}
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+    say('تم التصدير ✓');
+  }catch(e){say(e&&e.code==='declined'?'تم إلغاء الحفظ':'تعذّر الحفظ')}
+}
+async function exportStudents(tpl){
+  const say=t=>{$('#msg0').textContent=t};
+  if(typeof XLSX==='undefined'){say('تعذّر تحميل مكتبة Excel');return}
+  const head=['الطالب','المشاركة /4','البحث /3','العرض /4','الجزئي /6',...Array.from({length:N},(_,i)=>'ح'+(i+1))];
+  const rows=[head];
+  if(!tpl)S.students.forEach(s=>rows.push([s.name,...GKEYS.map(([k])=>s[k]===''?'':+s[k]),...s.att.map(v=>v===null?'':v)]));
+  const ws=XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols']=[{wch:28},{wch:12},{wch:10},{wch:10},{wch:10},...Array(N).fill({wch:5})];
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,clean(S.name).slice(0,28).trim()||'الطلبة');
+  await saveWb(wb,(tpl?'نموذج-الطلبة':'الطلبة-'+clean(S.name))+'.xlsx',say);
+}
+async function importStudents(file){
+  const say=t=>{$('#msg0').textContent=t};
+  if(typeof XLSX==='undefined'){say('تعذّر تحميل مكتبة Excel');return}
+  try{
+    const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
+    const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:'',raw:true}).filter(r=>r.some(c=>String(c).trim()!==''));
+    if(!rows.length)throw 0;
+    const H=rows[0].map(c=>String(c).trim().toLowerCase());
+    let nameIdx=H.findIndex(h=>h.includes('الطالب')||h.includes('الاسم')||h==='name'||h.includes('nom'));
+    const hasHead=nameIdx>=0; if(!hasHead)nameIdx=0;
+    const lastIdx=hasHead?H.findIndex((h,i)=>i!==nameIdx&&(h.includes('اللقب')||h==='surname')):-1;
+    const gIdx={};GKEYS.forEach(([k,w])=>{const i=hasHead?H.findIndex(h=>h.includes(w)):-1;if(i>=0)gIdx[k]=i});
+    const aIdx=[];if(hasHead)H.forEach((h,i)=>{const m=/^ح(\d+)$/.exec(h);if(m&&+m[1]>=1&&+m[1]<=N)aIdx.push([i,+m[1]-1])});
+    let add=0,upd=0;
+    rows.slice(hasHead?1:0).forEach(r=>{
+      let name=String(r[nameIdx]).trim(); if(lastIdx>=0&&String(r[lastIdx]).trim())name=(String(r[lastIdx]).trim()+' '+name).trim();
+      if(!name)return;
+      let s=S.students.find(x=>x.name===name); if(s)upd++; else{s=mk(name);S.students.push(s);add++}
+      for(const k in gIdx){const raw=String(r[gIdx[k]]).replace(',','.').trim();if(raw===''){continue}const n=+raw;if(!isNaN(n))s[k]=Math.min(MAX[k],Math.max(0,n))}
+      aIdx.forEach(([i,j])=>{const v=String(r[i]).trim();s.att[j]=(v==='1'||v==='✓'||v==='ح'||v.toLowerCase()==='true')?1:(v==='0'||v==='✕'||v==='غ'||v.toLowerCase()==='false')?0:null});
+    });
+    save();render();say(`تمت إضافة ${add} وتحديث ${upd} ✓`);
+  }catch(e){say('تعذّرت قراءة الملف')}
+  $('#impFile').value='';
+}
+$('#impFile').addEventListener('change',e=>{const f=e.target.files[0];if(f)importStudents(f)});
 function saveName(el,ok){
   if(editId===null)return; const s=S.students.find(x=>x.id==el.dataset.eid), v=el.value.trim();
   if(ok&&s&&v){s.name=v;save()}
