@@ -57,6 +57,7 @@ th button{border:0;background:none;cursor:pointer;color:var(--pri);font:inherit;
 .hint{font-size:12px;color:var(--mut)}
 textarea{width:100%;min-height:110px;direction:ltr;font-family:monospace;font-size:12px}
 .msg{font-size:12px;color:var(--ok);min-height:18px}
+input[type=checkbox]{width:18px;height:18px;min-height:0;padding:0}
 .grip{display:inline-block;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;color:var(--mut);font-size:20px;line-height:1;padding:6px 8px 6px 4px;margin-left:2px;vertical-align:middle}
 tr.dragging{position:relative;z-index:5;opacity:.92}
 tr.dragging td{background:#e8f0ff!important;box-shadow:0 4px 14px rgba(20,40,90,.25)}
@@ -99,10 +100,11 @@ body.dragging-on{cursor:grabbing;user-select:none;-webkit-user-select:none}
       <button class="btn" id="impBtn">استيراد الطلبة من Excel</button>
       <button class="btn" id="expStu">تصدير الطلبة إلى Excel</button>
       <button class="btn" id="tplBtn">نموذج فارغ</button>
+      <label class="hint" style="display:flex;align-items:center;gap:4px"><input type="checkbox" id="impData"> استيراد الحضور والنقط أيضاً</label>
       <input type="file" id="impFile" accept=".xlsx,.xls,.csv" hidden>
       <span class="msg" id="msg0"></span>
     </div>
-    <p class="hint" style="margin:6px 0 0">العمود الأول أو «الطالب/الاسم» للأسماء. الأعمدة الاختيارية: المشاركة، البحث، العرض، الجزئي، وح1…ح12 للحضور (1 حاضر، 0 غائب). الأسماء الموجودة تُحدَّث ولا تتكرر.</p>
+    <p class="hint" style="margin:6px 0 0">العمود الأول أو «الطالب/الاسم» للأسماء. افتراضياً تُستورد الأسماء فقط، وحضور كل مقياس مستقل عن غيره. فعّل «استيراد الحضور والنقط أيضاً» لقراءة الأعمدة: المشاركة، البحث، العرض، الجزئي، وح1…ح12 (1 حاضر، 0 غائب). الأسماء الموجودة لا تتكرر.</p>
   </div>
 
   <div class="tabs">
@@ -200,8 +202,8 @@ function vData(){
 }
 
 function renderSubj(){
-  const old=($('#subjName')||{}).value||'';
-  $('#subjBar').innerHTML=`<div class="row" style="margin-bottom:8px"><b>المقاييس:</b>${ALL.subjects.map(x=>`<button class="btn sm${x.id==ALL.cur?' pri':''}" data-subj="${x.id}">${esc(x.name)} (${x.students.length})</button>`).join('')}</div><div class="row"><input id="subjName" class="grow" placeholder="اسم المقياس"><button class="btn pri sm" id="subjAdd">إضافة مقياس</button><button class="btn sm" id="subjRen">إعادة تسمية الحالي</button><button class="btn sm del" id="subjDel">حذف الحالي</button></div>`;
+  const old=($('#subjName')||{}).value||'', copyOn=!!($('#subjCopy')||{}).checked;
+  $('#subjBar').innerHTML=`<div class="row" style="margin-bottom:8px"><b>المقاييس:</b>${ALL.subjects.map(x=>`<button class="btn sm${x.id==ALL.cur?' pri':''}" data-subj="${x.id}">${esc(x.name)} (${x.students.length})</button>`).join('')}</div><div class="row"><input id="subjName" class="grow" placeholder="اسم المقياس"><label class="hint" style="display:flex;align-items:center;gap:4px"><input type="checkbox" id="subjCopy"${copyOn?' checked':''}> بنفس أسماء الطلبة (حضور فارغ)</label><button class="btn pri sm" id="subjAdd">إضافة مقياس</button><button class="btn sm" id="subjRen">إعادة تسمية الحالي</button><button class="btn sm del" id="subjDel">حذف الحالي</button></div>`;
   $('#subjName').value=old;
 }
 function render(){renderSubj();stats();({att:vAtt,grades:vGrades,res:vRes,data:vData})[tab]();
@@ -217,7 +219,7 @@ document.addEventListener('click',e=>{
   const t=e.target.closest('button'); if(!t) return;
   if(t.dataset.t){tab=t.dataset.t;window.scrollTo(0,0);return render()}
   if(t.dataset.subj){ALL.cur=ALL.subjects.find(x=>x.id==t.dataset.subj).id;S=cur();save();editId=null;return render()}
-  if(t.id==='subjAdd'){const v=$('#subjName').value.trim()||('المقياس '+(ALL.subjects.length+1));const o={id:Date.now(),name:v,students:[]};ALL.subjects.push(o);ALL.cur=o.id;S=o;$('#subjName').value='';save();return render()}
+  if(t.id==='subjAdd'){const v=$('#subjName').value.trim()||('المقياس '+(ALL.subjects.length+1));const o={id:Date.now(),name:v,students:$('#subjCopy').checked?S.students.map(s=>mk(s.name)):[]};ALL.subjects.push(o);ALL.cur=o.id;S=o;$('#subjName').value='';save();return render()}
   if(t.id==='subjRen'){const v=$('#subjName').value.trim();if(v){S.name=v;$('#subjName').value='';save();render()}return}
   if(t.id==='subjDel'){if(ALL.subjects.length<2){t.textContent='لا يمكن حذف الأخير';return}if(t.dataset.sure!=='1'){t.dataset.sure='1';t.textContent='تأكيد الحذف؟';return}ALL.subjects=ALL.subjects.filter(x=>x!==S);ALL.cur=ALL.subjects[0].id;S=cur();save();return render()}
   if(t.id==='xlsxOne'||t.id==='xlsxAll')return exportXlsx(t.id==='xlsxAll');
@@ -309,8 +311,9 @@ async function importStudents(file){
     let nameIdx=H.findIndex(h=>h.includes('الطالب')||h.includes('الاسم')||h==='name'||h.includes('nom'));
     const hasHead=nameIdx>=0; if(!hasHead)nameIdx=0;
     const lastIdx=hasHead?H.findIndex((h,i)=>i!==nameIdx&&(h.includes('اللقب')||h==='surname')):-1;
-    const gIdx={};GKEYS.forEach(([k,w])=>{const i=hasHead?H.findIndex(h=>h.includes(w)):-1;if(i>=0)gIdx[k]=i});
-    const aIdx=[];if(hasHead)H.forEach((h,i)=>{const m=/^ح(\d+)$/.exec(h);if(m&&+m[1]>=1&&+m[1]<=N)aIdx.push([i,+m[1]-1])});
+    const withData=$('#impData').checked;
+    const gIdx={};GKEYS.forEach(([k,w])=>{const i=(hasHead&&withData)?H.findIndex(h=>h.includes(w)):-1;if(i>=0)gIdx[k]=i});
+    const aIdx=[];if(hasHead&&withData)H.forEach((h,i)=>{const m=/^ح(\d+)$/.exec(h);if(m&&+m[1]>=1&&+m[1]<=N)aIdx.push([i,+m[1]-1])});
     let add=0,upd=0;
     rows.slice(hasHead?1:0).forEach(r=>{
       let name=String(r[nameIdx]).trim(); if(lastIdx>=0&&String(r[lastIdx]).trim())name=(String(r[lastIdx]).trim()+' '+name).trim();
